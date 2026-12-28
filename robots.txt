@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://runotox.github.io/sitemap.xml
