@@ -1,47 +1,79 @@
-/* Runotox service worker — cache shell + Web Push (FCM) */
-const CACHE = "rtk-shell-v3";
+/* Runotox service worker — кеш приложения и фото + Web Push (FCM) */
+const CACHE = "rtk-shell-v4";
+const MEDIA = "rtk-media-v1";
+const MEDIA_MAX = 300;
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./logo-192.png", "./logo-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())
+    caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== MEDIA).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", (e) => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== "GET") return;
-  if (u.origin !== self.location.origin) return;
-  // Network-first for HTML so UI updates instantly; cache fallback for offline
-  if (e.request.mode === "navigate" || u.pathname.endsWith(".html") || u.pathname === "/" || u.pathname.endsWith("/")) {
-    e.respondWith(
-      fetch(e.request)
-        .then((r) => {
-          const copy = r.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-          return r;
-        })
-        .catch(() => caches.match(e.request).then((r) => r || caches.match("./")))
-    );
-    return;
+async function save(name, req, res, max) {
+  try {
+    const c = await caches.open(name);
+    await c.put(req, res);
+    if (max) {
+      const keys = await c.keys();
+      await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map((k) => c.delete(k)));
+    }
+  } catch (_) {}
+}
+
+/* HTML: сначала сеть, а если её нет или она дольше 4 с — копия из телефона */
+async function page(e) {
+  const net = fetch(e.request).then(async (r) => {
+    if (r.ok) await save(CACHE, e.request, r.clone());
+    return r;
+  });
+  e.waitUntil(net.catch(() => {}));
+  const saved = async () => (await caches.match(e.request, { ignoreSearch: true })) || caches.match("./");
+  const slow = new Promise((res) => setTimeout(res, 4000)).then(saved);
+  try {
+    return (await Promise.race([net, slow])) || (await net);
+  } catch (_) {
+    return (await saved()) || Response.error();
   }
-  e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => {
-      if (r.ok && (u.pathname.endsWith(".png") || u.pathname.endsWith(".webmanifest"))) {
-        const copy = r.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-      }
-      return r;
-    }).catch(() => hit))
-  );
+}
+
+/* Фото, иконки, Firebase SDK: сначала из телефона */
+async function cacheFirst(e, name, max, cross) {
+  const hit = await caches.match(e.request.url);
+  if (hit) return hit;
+  let r;
+  try {
+    r = await fetch(e.request.url, cross ? { mode: "cors", credentials: "omit", cache: "reload" } : {});
+  } catch (_) {
+    return fetch(e.request);
+  }
+  if (r.status === 200) e.waitUntil(save(name, e.request.url, r.clone(), max));
+  return r;
+}
+
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  const u = new URL(req.url);
+  if (req.method !== "GET" || req.headers.has("range")) return;
+  const own = u.origin === self.location.origin;
+
+  if (own && (req.mode === "navigate" || u.pathname.endsWith(".html") || u.pathname.endsWith("/"))) {
+    e.respondWith(page(e));
+  } else if (req.destination === "image" && u.hostname.endsWith(".r2.dev")) {
+    e.respondWith(cacheFirst(e, MEDIA, MEDIA_MAX, true));
+  } else if (u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/")) {
+    e.respondWith(cacheFirst(e, CACHE, 0, true));
+  } else if (own && /\.(png|webp|webmanifest)$/.test(u.pathname)) {
+    e.respondWith(cacheFirst(e, CACHE, 0, false));
+  }
 });
 
 /* FCM / Web Push payload */
