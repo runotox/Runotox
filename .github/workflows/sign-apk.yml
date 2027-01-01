@@ -52,13 +52,26 @@ jobs:
 
       - name: Build universal APK with bundletool
         env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -e
-          curl -sSL -o bundletool.jar \
-            https://github.com/google/bundletool/releases/latest/download/bundletool-all-1.17.2.jar
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > runotox.keystore
+
+          BUNDLETOOL_URL=$(curl -fsSL https://api.github.com/repos/google/bundletool/releases/latest \
+            | grep -oE 'https://github\.com/google/bundletool/releases/download/[^"]+/bundletool-all-[^"]+\.jar' \
+            | head -n 1)
+
+          if [ -z "$BUNDLETOOL_URL" ]; then
+            echo "Не удалось получить ссылку на bundletool из GitHub Releases API"
+            exit 1
+          fi
+
+          echo "Downloading: $BUNDLETOOL_URL"
+          curl -fsSL -o bundletool.jar "$BUNDLETOOL_URL"
+          unzip -tq bundletool.jar
 
           java -jar bundletool.jar build-apks \
             --bundle=Runotox-signed.aab \
