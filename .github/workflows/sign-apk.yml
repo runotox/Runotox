@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       apk_path:
-        description: "Путь к неподписанному APK в репозитории"
+        description: "Путь к .aab в репозитории"
         required: true
-        default: "Runotox-unsigned.apk"
+        default: "Runotox-unsigned.aab"
 
 jobs:
   sign:
@@ -16,48 +16,66 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK build-tools
-        uses: android-actions/setup-android@v3
-
-      - name: Decode keystore and sign APK
+      - name: Decode keystore and sign AAB
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          APK_PATH: ${{ inputs.apk_path }}
+          INPUT_PATH: ${{ inputs.apk_path }}
         run: |
           set -e
           echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > runotox.keystore
 
-          BUILD_TOOLS_DIR=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
-          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
-
-          if [ ! -f "$APK_PATH" ]; then
-            echo "Файл не найден: $APK_PATH"
+          if [ ! -f "$INPUT_PATH" ]; then
+            echo "Файл не найден: $INPUT_PATH"
             exit 1
           fi
 
-          "$ZIPALIGN" -p -f 4 "$APK_PATH" aligned.apk
-          "$APKSIGNER" sign \
-            --ks runotox.keystore \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD \
-            --key-pass env:KEY_PASSWORD \
-            --out Runotox-signed.apk \
-            aligned.apk
+          cp "$INPUT_PATH" Runotox-signed.aab
 
-          "$APKSIGNER" verify --verbose Runotox-signed.apk
-          rm -f runotox.keystore aligned.apk
+          jarsigner -verbose \
+            -sigalg SHA256withRSA \
+            -digestalg SHA-256 \
+            -keystore runotox.keystore \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            Runotox-signed.aab \
+            "$KEY_ALIAS"
 
-      - name: Upload signed APK
+          jarsigner -verify -verbose -certs Runotox-signed.aab
+
+      - name: Build universal APK with bundletool
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          curl -sSL -o bundletool.jar \
+            https://github.com/google/bundletool/releases/latest/download/bundletool-all-1.17.2.jar
+
+          java -jar bundletool.jar build-apks \
+            --bundle=Runotox-signed.aab \
+            --output=runotox.apks \
+            --mode=universal \
+            --ks=runotox.keystore \
+            --ks-key-alias="$KEY_ALIAS" \
+            --ks-pass="pass:$KEYSTORE_PASSWORD" \
+            --key-pass="pass:$KEY_PASSWORD"
+
+          unzip -p runotox.apks universal.apk > Runotox-signed.apk
+          rm -f runotox.keystore runotox.apks bundletool.jar
+
+      - name: Upload signed artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: runotox-signed-apk
-          path: Runotox-signed.apk
+          name: runotox-signed-release
+          path: |
+            Runotox-signed.aab
+            Runotox-signed.apk
