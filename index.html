@@ -446,7 +446,7 @@ html #msgr#msgr #msgs.rtk-has-history:not(:has(.bub))::after{
   content:none!important;display:none!important;background:none!important;width:0!important;height:0!important;margin:0!important
 }
 #msgs.rtk-loading:empty::before{
-  content:"Загрузка…";display:block;margin:auto;color:#94a3b8;font-size:13px;font-weight:600
+  content:"";display:block;margin:auto;color:#94a3b8;font-size:13px;font-weight:600
 }
 /* dock и кнопки сразу, без задержки старого UI */
 #dock{visibility:visible!important;opacity:1!important}
@@ -2056,6 +2056,7 @@ function postCard(p) {
 const savePosts = () => ls.set("rtk_posts", posts.slice(0, 40).map((p) => ({ ...p, mediaData: p.mediaData && p.mediaData.length < 350000 ? p.mediaData : "" })));
 function needAuth() {
   if (me || auth.currentUser) return false;
+  if (!window.__rtkAuthSeen && ls.get("rtk_was_in", false)) { toast("Секунду…"); return true; }
   openMsgr();
   return true;
 }
@@ -3722,7 +3723,7 @@ if (users.length && uid !== me?.uid && !findUser(uid) && !posts.some((p) => p.au
   show("prof");
 }
 $("pfClose").onclick = () => { show("prof", false); show("pview", false); viewId = null; pfPostList = []; const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); }; addEventListener("click", stop, true); setTimeout(() => removeEventListener("click", stop, true), 450); };
-$("dProf").onclick = () => (me ? openProfile(me.uid) : openMsgr());
+$("dProf").onclick = () => { if (me) return openProfile(me.uid); if (window.__rtkAuthSeen ? !auth.currentUser : !ls.get("rtk_was_in", false)) return openMsgr(); let n = 0; clearInterval(window.__rtkPW); window.__rtkPW = setInterval(() => { if (me) { clearInterval(window.__rtkPW); openProfile(me.uid); } else if (++n > 50) clearInterval(window.__rtkPW); }, 200); };
 $("myTop").onclick = () => me && openProfile(me.uid);
 
 async function toggleFollow(uid) {
@@ -4148,6 +4149,13 @@ function rtkPreview(meta, id) {
   if (meta.lastSenderId !== me?.uid) return { text: meta.lastMessage };
   return { text: meta.lastReadByPeer ? "Просмотрено" : "Вы: " + meta.lastMessage };
 }
+window.rtkNick = (uid) => {
+  const c = ls.get("rtk_names", {});
+  if (c[uid]) return { uid, ...c[uid] };
+  const asked = (window.__rtkAsked ||= new Set());
+  if (!asked.has(uid)) { asked.add(uid); getDoc(doc(db, "users", uid)).then((d) => { const x = d.data(); const name = x?.name || x?.username; if (!name) return; const all = ls.get("rtk_names", {}); all[uid] = { name, username: x.username || "", photoURL: String(x.photoURL || "").length < 3000 ? x.photoURL || "" : "" }; ls.set("rtk_names", all); renderChatList(); }).catch(() => asked.delete(uid)); }
+  return { uid, name: "…" };
+};
 function renderChatList() {
   if (!me) return; const live = $("chatList"), box = document.createDocumentFragment();
   const items = [];
@@ -4162,7 +4170,7 @@ function renderChatList() {
 
     if (meta?.lastMessage) items.push({ id, isGroup: false, u, meta, ts: getChatSortTs(meta) });
   });
-  chats.forEach((d, id) => { const other = !d.isGroup && Array.isArray(d.members) && d.members.find((x) => x !== me.uid); if (other && d.lastMessage && !blocked.has(other) && !hidC(id) && !items.some((x) => x.id === id)) items.push({ id, isGroup: false, u: { uid: other, name: "Пользователь" }, meta: d, ts: getChatSortTs(d) }); });
+  chats.forEach((d, id) => { const other = !d.isGroup && Array.isArray(d.members) && d.members.find((x) => x !== me.uid); if (other && d.lastMessage && !blocked.has(other) && !hidC(id) && !items.some((x) => x.id === id)) items.push({ id, isGroup: false, u: findUser(other) || window.rtkNick(other), meta: d, ts: getChatSortTs(d) }); });
   items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
 
   items.forEach((it) => { try {
@@ -5725,7 +5733,7 @@ function rtkGroupEdit(p) {
 onAuthStateChanged(auth, async (u) => {
   authReady = true; try { $("auth").style.visibility = ""; } catch (_) {}
   const real = u && !u.isAnonymous; document.documentElement.classList.toggle("rtk-reg", !!real); try { real ? localStorage.setItem("rtk_reg","1") : localStorage.removeItem("rtk_reg"); } catch (_) {} if (real) document.getElementById("rtkReg")?.remove();
-const sw = real && window.rtkReal && window.rtkReal !== u.uid; if (!real) window.rtkOut = 1; else if (window.rtkOut) { window.rtkOut = 0; if (!sw) try { closeMsgr(); setPage("feed"); scrollTo(0, 0); } catch (_) {} } if (real) window.rtkReal = u.uid;
+window.__rtkAuthSeen = 1; const sw = real && window.rtkReal && window.rtkReal !== u.uid; if (!real) window.rtkOut = 1; else if (window.rtkOut) { window.rtkOut = 0; if (!sw) try { closeMsgr(); setPage("feed"); scrollTo(0, 0); } catch (_) {} } if (real) window.rtkReal = u.uid;
 if (sw) { window.rtkUid = ""; try { window.rtkSwapSaves?.(u.uid); } catch (_) {}
     location.reload(); }
   else if (u) window.rtkUid = u.uid;
