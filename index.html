@@ -16004,5 +16004,34 @@ html:root body #msgr#msgr #msgs .bub .msg-time{font-size:9.5px!important}
 <script>
 document.getElementById("pfClose")?.addEventListener("click",()=>{const u=window.__rtkFromNotif;window.__rtkFromNotif="";if(u&&u===window.__pfUid)setTimeout(()=>document.getElementById("bellBtn")?.click(),500)});
 </script>
+<div id="rtkPP" style="display:none;position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#0c0720;color:#ece8fb;font:15px/1.65 system-ui,sans-serif;overflow-wrap:anywhere">
+<style>#rtkPP h1,#rtkPP h2,#rtkPP a{color:#c4a1ff}#rtkPP h1{font-size:23px}#rtkPP h2{font-size:18px;margin-top:28px}</style>
+<div style="max-width:680px;margin:0 auto;padding:18px 18px 60px"><button id="rtkPPClose" style="padding:10px 18px;border-radius:12px;border:1px solid #a855f7;background:none;color:inherit">← Назад</button>
+<h1>Политика конфиденциальности Runotox</h1><p>Обновлено 2 января 2027 г. <a href="#" onclick="document.getElementById('en').scrollIntoView();return false">English version</a></p>
+<h2>Какие данные мы получаем</h2><p>При регистрации: имя, никнейм, фото и данные входа (для входа через Google — адрес почты и профиль Google). Во время использования: публикации, истории, комментарии, лайки, подписки, сообщения, товары, данные заказа и доставки, а также сведения о посещениях и технические данные устройства.</p>
+<h2>Разрешения устройства</h2><p>Камера, микрофон, уведомления и местоположение используются только с вашего разрешения и для функции, которую вы включили. Разрешение можно отозвать в настройках браузера.</p>
+<h2>Зачем нужны данные</h2><p>Чтобы работали аккаунт, лента, чат, звонки, магазин и уведомления, а также для защиты от спама и улучшения сайта. Мы не продаём ваши персональные данные.</p>
+<h2>Кто обрабатывает данные</h2><p>Мы используем сторонние сервисы: Google (Firebase, вход, перевод, аналитика), Cloudflare (хранение файлов), Supabase (база данных). Встроенные видео и ссылки других сервисов, например YouTube или «Новой почты», работают по их правилам. Серверы могут находиться в других странах.</p>
+<h2>Что видят другие</h2><p>Профиль, публикации, истории и товары видны другим пользователям. Данные заказа получает продавец. Сообщения предназначены участникам чата, но администрация сервиса может иметь технический доступ к данным.</p>
+<h2>Хранение на устройстве</h2><p>Сайт использует локальное хранилище и кэш браузера для входа, настроек и быстрой загрузки. Их можно очистить в настройках браузера.</p>
+<h2>Срок хранения и удаление</h2><p>Данные хранятся, пока нужен аккаунт. Чтобы получить, исправить или удалить свои данные или аккаунт, напишите на <a href="mailto:runotox@gmail.com">runotox@gmail.com</a>. Мы можем попросить подтвердить, что аккаунт ваш.</p>
+<h2>Дети</h2><p>Сервис не предназначен для детей младше 13 лет.</p>
+<h2>Изменения и связь</h2><p>Новая версия политики появится на этой странице. Вопросы: <a href="mailto:runotox@gmail.com">runotox@gmail.com</a>.</p>
+<hr><div id="en" data-pp lang="en"><h1>Runotox Privacy Policy</h1><p>Last updated January 2, 2027</p><h2>Data we collect</h2><p>Name, username, photo and sign-in data (with Google sign-in: email and Google profile); posts, stories, comments, likes, follows, messages, products, order and delivery details; visit and device data.</p>
+<h2>Device permissions</h2><p>Camera, microphone, notifications and location are used only with your permission, for the feature you turn on. You can revoke them in your browser settings.</p>
+<h2>How we use data</h2><p>To run accounts, feed, chat, calls, shop and notifications, prevent spam and improve the site. We do not sell your personal data.</p>
+<h2>Service providers</h2><p>Google (Firebase, sign-in, translation, analytics), Cloudflare (file storage) and Supabase (database). Embedded and linked services such as YouTube or Nova Poshta follow their own policies. Data may be processed in other countries.</p>
+<h2>Visibility</h2><p>Profiles, posts, stories and products are visible to other users. Sellers receive order details. Messages are meant for chat participants, but service administrators may have technical access.</p>
+<h2>Local storage</h2><p>We use browser storage and cache for sign-in, settings and faster loading. You can clear them in your browser.</p>
+<h2>Retention and deletion</h2><p>Data is kept while your account is needed. To access, correct or delete your data or account, email <a href="mailto:runotox@gmail.com">runotox@gmail.com</a>. We may ask you to verify ownership.</p>
+<h2>Children</h2><p>The service is not intended for children under 13.</p>
+<h2>Changes and contact</h2><p>Updates are posted on this page. Contact: <a href="mailto:runotox@gmail.com">runotox@gmail.com</a>.</p>
+</div></div></div>
+<script>
+(()=>{const o=document.getElementById("rtkPP"),sync=()=>{o.style.display=location.hash==="#privacy"?"block":"none"};
+document.getElementById("rtkPPClose").onclick=()=>{o.style.display="none";history.replaceState(history.state,"",location.pathname+location.search)};
+addEventListener("hashchange",sync);sync();
+for(const id of ["auth","edit"]){const box=document.getElementById(id);if(!box)continue;const a=document.createElement("a");a.href="#privacy";a.textContent="Политика конфиденциальности";a.style.cssText="display:block;text-align:center;padding:14px;color:#a78bfa;font-size:13px";a.onclick=e=>{e.preventDefault();o.style.display="block";o.scrollTop=0};(box.querySelector(".sheet,.box,.card")||box).appendChild(a)}})();
+</script>
 </body>
 </html>
