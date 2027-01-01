@@ -1,0 +1,63 @@
+name: Sign RUNOTOX APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_path:
+        description: "Путь к неподписанному APK в репозитории"
+        required: true
+        default: "Runotox-unsigned.apk"
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK build-tools
+        uses: android-actions/setup-android@v3
+
+      - name: Decode keystore and sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          APK_PATH: ${{ inputs.apk_path }}
+        run: |
+          set -e
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > runotox.keystore
+
+          BUILD_TOOLS_DIR=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+
+          if [ ! -f "$APK_PATH" ]; then
+            echo "Файл не найден: $APK_PATH"
+            exit 1
+          fi
+
+          "$ZIPALIGN" -p -f 4 "$APK_PATH" aligned.apk
+          "$APKSIGNER" sign \
+            --ks runotox.keystore \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out Runotox-signed.apk \
+            aligned.apk
+
+          "$APKSIGNER" verify --verbose Runotox-signed.apk
+          rm -f runotox.keystore aligned.apk
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: runotox-signed-apk
+          path: Runotox-signed.apk
