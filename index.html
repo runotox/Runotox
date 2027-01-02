@@ -4156,6 +4156,33 @@ window.rtkNick = (uid) => {
   if (!asked.has(uid)) { asked.add(uid); getDoc(doc(db, "users", uid)).then((d) => { const x = d.data(); const name = x?.name || x?.username; if (!name) return; const all = ls.get("rtk_names", {}); all[uid] = { name, username: x.username || "", photoURL: String(x.photoURL || "").length < 3000 ? x.photoURL || "" : "" }; ls.set("rtk_names", all); renderChatList(); }).catch(() => asked.delete(uid)); }
   return { uid, name: "…" };
 };
+/* панель жалоб для основателя */
+let rtkRepUnsub = null, rtkReps = [];
+const rtkRepDraw = () => {
+  const list = $("rtkRepList"); if (!list) return; list.innerHTML = rtkReps.length ? "" : "<p>Новых жалоб нет</p>";
+  rtkReps.forEach((x) => {
+    const c = document.createElement("div"); c.style.cssText = "border:1px solid #4c3a8a;border-radius:14px;padding:12px;margin:10px 0;overflow-wrap:anywhere";
+    const t = document.createElement("div"); t.style.whiteSpace = "pre-wrap"; t.textContent = `${x.reason}\nНа: ${x.type} ${x.targetId}\nОт: ${findUser(x.reporterUid)?.name || x.reporterUid}\n${x.at ? new Date(x.at).toLocaleString() : ""}`; c.append(t);
+    const btn = (label, fn) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; b.style.margin = "8px 6px 0 0"; b.onclick = async () => { try { await fn(); } catch (_) { toast("Нет доступа: проверьте правила Firebase"); } }; c.append(b); };
+    if (x.type === "user") btn("Открыть профиль", () => { $("rtkRep").remove(); openProfile(x.targetId); });
+    if (x.type === "post") { btn("Открыть пост", () => { $("rtkRep").remove(); openPost(x.targetId); }); btn("Удалить пост", async () => { if (!confirm("Удалить пост?")) return; await deleteDoc(doc(db, "posts", x.targetId)); await updateDoc(doc(db, "reports", x.id), { status: "done" }); }); }
+    btn("✓ Рассмотрено", () => updateDoc(doc(db, "reports", x.id), { status: "done" }));
+    list.append(c);
+  });
+};
+const rtkRepOpen = () => {
+  $("rtkRep")?.remove(); const o = document.createElement("div"); o.id = "rtkRep"; o.style.cssText = "position:fixed;inset:0;z-index:99990;overflow:auto;background:#0c0720;color:#fff;padding:16px";
+  o.innerHTML = '<button type="button" id="rtkRepClose" class="btn">← Назад</button><h2>🚩 Жалобы</h2><div id="rtkRepList"></div>'; document.body.append(o); $("rtkRepClose").onclick = () => o.remove(); rtkRepDraw();
+};
+setInterval(() => {
+  const own = !!(me && isOwner()); let b = $("rtkRepBtn");
+  if (!own) { b?.remove(); rtkRepUnsub?.(); rtkRepUnsub = null; rtkReps = []; return; }
+  if (!b) { b = document.createElement("button"); b.id = "rtkRepBtn"; b.type = "button"; b.className = "btn"; b.textContent = "🚩"; b.onclick = rtkRepOpen; $("bellBtn")?.before(b); }
+  if (!rtkRepUnsub) rtkRepUnsub = onSnapshot(query(collection(db, "reports"), where("status", "==", "open")), (q) => {
+    rtkReps = q.docs.map((d) => ({ ...d.data(), id: d.id })).filter((x) => x.type !== "donate").sort((a, z) => (z.at || 0) - (a.at || 0));
+    const n = $("rtkRepBtn"); if (n) n.textContent = "🚩" + (rtkReps.length || ""); rtkRepDraw();
+  }, () => toast("Жалобы не читаются: проверьте правила Firebase"));
+}, 2000);
 function renderChatList() {
   if (!me) return; const live = $("chatList"), box = document.createDocumentFragment();
   const items = [];
@@ -16065,6 +16092,16 @@ const box=document.getElementById("edit");if(box){const s=document.createElement
 const t=document.getElementById("rtkTerms");if(!get("rtk_terms")){t.style.display="block";t.querySelector("button").onclick=()=>{set("rtk_terms");t.style.display="none"}}
 document.getElementById("roulView")?.addEventListener("click",e=>{if(get("rtk_18"))return;if(confirm("Рулетка только для взрослых. Вам есть 18 лет?"))set("rtk_18");else{e.preventDefault();e.stopPropagation()}},true);
 const box=document.getElementById("edit");if(box){const a=document.createElement("a");a.href="delete-account.html";a.textContent="🗑 Удалить аккаунт";a.style.cssText="display:block;text-align:center;padding:12px;color:#f87171";(box.querySelector(".sheet,.box,.card")||box).appendChild(a)}})();
+</script>
+<script>
+(()=>{const open0=window.open.bind(window);
+const ask=url=>{document.getElementById("rtkNet")?.remove();const o=document.createElement("div");o.id="rtkNet";o.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#0c0720;color:#fff;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font:18px system-ui";
+const t=document.createElement("div");t.textContent="Нет интернета";const r=document.createElement("button"),c=document.createElement("button");r.textContent="Повторить";c.textContent="Назад";
+for(const b of[r,c])b.style.cssText="padding:12px 34px;border-radius:14px;border:0;background:#6d28d9;color:#fff;font-size:16px";
+r.onclick=()=>{if(navigator.onLine){o.remove();open0(url,"_blank","noopener")}else t.textContent="Всё ещё нет интернета"};c.onclick=()=>o.remove();o.append(t,r,c);document.body.append(o)};
+const ext=u=>{try{const x=new URL(u,location.href);return/^https?:$/.test(x.protocol)&&x.origin!==location.origin}catch(_){return false}};
+window.open=(u,...a)=>{if(!navigator.onLine&&u&&ext(u)){ask(String(u));return null}return open0(u,...a)};
+document.addEventListener("click",e=>{const a=e.target.closest?.("a[href]");if(a&&!navigator.onLine&&ext(a.href)){e.preventDefault();e.stopPropagation();ask(a.href)}},true)})();
 </script>
 </body>
 </html>
